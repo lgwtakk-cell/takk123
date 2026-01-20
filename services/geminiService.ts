@@ -3,10 +3,9 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { MusicAnalysis } from "../types";
 
 export const analyzeClassicalAudio = async (base64Audio: string, mimeType: string): Promise<MusicAnalysis> => {
-  // Create a new GoogleGenAI instance right before making an API call to ensure it always uses the most up-to-date API key
   const apiKey = process.env.API_KEY;
   if (!apiKey) {
-    throw new Error("API key is missing. Please select a key via the authorize dialog.");
+    throw new Error("API key 未配置。请在系统设置中确保 API_KEY 环境变量已正确设置。");
   }
 
   const ai = new GoogleGenAI({ apiKey });
@@ -35,7 +34,6 @@ export const analyzeClassicalAudio = async (base64Audio: string, mimeType: strin
   `;
 
   try {
-    // Use gemini-3-pro-preview for complex reasoning tasks like musicological analysis
     const response = await ai.models.generateContent({
       model: 'gemini-3-pro-preview',
       contents: {
@@ -75,9 +73,8 @@ export const analyzeClassicalAudio = async (base64Audio: string, mimeType: strin
   } catch (error: any) {
     console.error("Gemini Analysis Error:", error);
     
-    // 如果是权限或 Key 错误，抛出特定的错误消息
     if (error.message?.includes("API key") || error.message?.includes("entity was not found")) {
-      throw new Error("API key 验证失败或已过期，请重新进行授权。");
+      throw new Error("API key 验证失败。请检查环境变量设置。");
     }
     
     throw new Error("分析过程中出现技术故障，请确保上传的是有效的音频文件。");

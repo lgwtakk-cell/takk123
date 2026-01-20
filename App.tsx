@@ -9,7 +9,6 @@ import { MusicAnalysis, AppState } from './types';
 
 const App: React.FC = () => {
   const [state, setState] = useState<AppState>(AppState.IDLE);
-  const [hasKey, setHasKey] = useState<boolean | null>(null);
   const [analysis, setAnalysis] = useState<MusicAnalysis | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -24,27 +23,6 @@ const App: React.FC = () => {
     "捕捉乐曲中的情感波动..."
   ];
 
-  // 初始检查 API Key 状态
-  // Fix: Removed custom aistudio declaration that conflicted with global types and used type casting for safely accessing the pre-configured window.aistudio
-  useEffect(() => {
-    const checkKey = async () => {
-      const aistudio = (window as any).aistudio;
-      if (aistudio && typeof aistudio.hasSelectedApiKey === 'function') {
-        try {
-          const selected = await aistudio.hasSelectedApiKey();
-          setHasKey(selected);
-        } catch (err) {
-          console.error("Error checking API key status:", err);
-          setHasKey(false);
-        }
-      } else {
-        // 非 AI Studio 环境，假设 Key 已注入
-        setHasKey(true);
-      }
-    };
-    checkKey();
-  }, []);
-
   useEffect(() => {
     let interval: any;
     if (state === AppState.ANALYZING) {
@@ -54,19 +32,6 @@ const App: React.FC = () => {
     }
     return () => clearInterval(interval);
   }, [state]);
-
-  const handleOpenKeyDialog = async () => {
-    const aistudio = (window as any).aistudio;
-    if (aistudio && typeof aistudio.openSelectKey === 'function') {
-      try {
-        await aistudio.openSelectKey();
-        // Race condition: trigger key selection and proceed as per guidelines
-        setHasKey(true); 
-      } catch (err) {
-        console.error("Failed to open key dialog", err);
-      }
-    }
-  };
 
   const handleFileSelect = useCallback(async (file: File) => {
     setState(AppState.ANALYZING);
@@ -82,10 +47,6 @@ const App: React.FC = () => {
           setAnalysis(result);
           setState(AppState.RESULT);
         } catch (err: any) {
-          // If request fails with specific error message, reset key selection state
-          if (err.message.includes("entity was not found") || err.message.includes("API key")) {
-            setHasKey(false); 
-          }
           setError(err.message || "分析失败，请确保上传了清晰的音频。");
           setState(AppState.ERROR);
         }
@@ -107,46 +68,6 @@ const App: React.FC = () => {
     setAudioUrl(null);
     setError(null);
   };
-
-  // 如果 Key 尚未选择，显示授权界面
-  if (hasKey === false) {
-    return (
-      <div className="min-h-screen flex items-center justify-center p-4 parchment-texture">
-        <div className="max-w-md w-full bg-white/80 backdrop-blur-md p-10 border-t-8 border-[#4a3728] shadow-2xl text-center">
-          <div className="text-5xl mb-6">📜</div>
-          <h2 className="text-2xl font-bold text-[#4a3728] mb-4 font-serif">激活鉴赏核心</h2>
-          <p className="text-[#6b5847] mb-8 leading-relaxed">
-            为了开启 AI 深度乐理分析功能，请先授权您的 API 密钥。这就像是为留声机上紧发条。
-          </p>
-          <button 
-            onClick={handleOpenKeyDialog}
-            className="w-full py-4 bg-[#4a3728] text-[#fdfcf0] font-bold tracking-[0.2em] uppercase hover:bg-[#5d4634] transition-all shadow-lg"
-          >
-            授权 AI 鉴赏核心
-          </button>
-          <p className="mt-6 text-xs text-[#9c8b7c]">
-            授权后，系统将能够连接到 Gemini Pro 智慧库。
-          </p>
-          <a 
-            href="https://ai.google.dev/gemini-api/docs/billing" 
-            target="_blank" 
-            className="block mt-4 text-[10px] text-amber-600 underline"
-          >
-            了解关于 API 计费与设置
-          </a>
-        </div>
-      </div>
-    );
-  }
-
-  // 加载中状态（等待 Key 检查）
-  if (hasKey === null) {
-    return (
-      <div className="min-h-screen flex items-center justify-center parchment-texture">
-        <div className="animate-pulse text-[#8b4513] font-serif italic">正在调律...</div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen pb-20 selection:bg-amber-200">
