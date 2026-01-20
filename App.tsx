@@ -9,6 +9,7 @@ import { MusicAnalysis, AppState } from './types';
 
 const App: React.FC = () => {
   const [state, setState] = useState<AppState>(AppState.IDLE);
+  const [hasKey, setHasKey] = useState<boolean | null>(null);
   const [analysis, setAnalysis] = useState<MusicAnalysis | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -23,6 +24,27 @@ const App: React.FC = () => {
     "捕捉乐曲中的情感波动..."
   ];
 
+  // 初始检查 API Key 状态
+  // Fix: Removed custom aistudio declaration that conflicted with global types and used type casting for safely accessing the pre-configured window.aistudio
+  useEffect(() => {
+    const checkKey = async () => {
+      const aistudio = (window as any).aistudio;
+      if (aistudio && typeof aistudio.hasSelectedApiKey === 'function') {
+        try {
+          const selected = await aistudio.hasSelectedApiKey();
+          setHasKey(selected);
+        } catch (err) {
+          console.error("Error checking API key status:", err);
+          setHasKey(false);
+        }
+      } else {
+        // 非 AI Studio 环境，假设 Key 已注入
+        setHasKey(true);
+      }
+    };
+    checkKey();
+  }, []);
+
   useEffect(() => {
     let interval: any;
     if (state === AppState.ANALYZING) {
@@ -32,6 +54,19 @@ const App: React.FC = () => {
     }
     return () => clearInterval(interval);
   }, [state]);
+
+  const handleOpenKeyDialog = async () => {
+    const aistudio = (window as any).aistudio;
+    if (aistudio && typeof aistudio.openSelectKey === 'function') {
+      try {
+        await aistudio.openSelectKey();
+        // Race condition: trigger key selection and proceed as per guidelines
+        setHasKey(true); 
+      } catch (err) {
+        console.error("Failed to open key dialog", err);
+      }
+    }
+  };
 
   const handleFileSelect = useCallback(async (file: File) => {
     setState(AppState.ANALYZING);
@@ -47,7 +82,11 @@ const App: React.FC = () => {
           setAnalysis(result);
           setState(AppState.RESULT);
         } catch (err: any) {
-          setError(err.message || "分析音频失败。建议上传更清晰的古典乐录音。");
+          // If request fails with specific error message, reset key selection state
+          if (err.message.includes("entity was not found") || err.message.includes("API key")) {
+            setHasKey(false); 
+          }
+          setError(err.message || "分析失败，请确保上传了清晰的音频。");
           setState(AppState.ERROR);
         }
       };
@@ -69,6 +108,46 @@ const App: React.FC = () => {
     setError(null);
   };
 
+  // 如果 Key 尚未选择，显示授权界面
+  if (hasKey === false) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4 parchment-texture">
+        <div className="max-w-md w-full bg-white/80 backdrop-blur-md p-10 border-t-8 border-[#4a3728] shadow-2xl text-center">
+          <div className="text-5xl mb-6">📜</div>
+          <h2 className="text-2xl font-bold text-[#4a3728] mb-4 font-serif">激活鉴赏核心</h2>
+          <p className="text-[#6b5847] mb-8 leading-relaxed">
+            为了开启 AI 深度乐理分析功能，请先授权您的 API 密钥。这就像是为留声机上紧发条。
+          </p>
+          <button 
+            onClick={handleOpenKeyDialog}
+            className="w-full py-4 bg-[#4a3728] text-[#fdfcf0] font-bold tracking-[0.2em] uppercase hover:bg-[#5d4634] transition-all shadow-lg"
+          >
+            授权 AI 鉴赏核心
+          </button>
+          <p className="mt-6 text-xs text-[#9c8b7c]">
+            授权后，系统将能够连接到 Gemini Pro 智慧库。
+          </p>
+          <a 
+            href="https://ai.google.dev/gemini-api/docs/billing" 
+            target="_blank" 
+            className="block mt-4 text-[10px] text-amber-600 underline"
+          >
+            了解关于 API 计费与设置
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  // 加载中状态（等待 Key 检查）
+  if (hasKey === null) {
+    return (
+      <div className="min-h-screen flex items-center justify-center parchment-texture">
+        <div className="animate-pulse text-[#8b4513] font-serif italic">正在调律...</div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen pb-20 selection:bg-amber-200">
       <Header />
@@ -79,17 +158,17 @@ const App: React.FC = () => {
             <AudioUploader onFileSelect={handleFileSelect} isLoading={false} />
             <div className="mt-16 grid grid-cols-1 md:grid-cols-3 gap-12 text-center">
               <div>
-                <div className="text-2xl mb-2">🎻</div>
+                <div className="text-2xl mb-2 text-[#4a3728]">🎻</div>
                 <h4 className="font-bold text-[#8b4513] mb-2 tracking-widest text-xs uppercase">声学特性分析</h4>
                 <p className="text-sm text-[#6b5847]">AI 解析每一处和声结构，识别隐藏在音符间的意图。</p>
               </div>
               <div>
-                <div className="text-2xl mb-2">🎹</div>
+                <div className="text-2xl mb-2 text-[#4a3728]">🎹</div>
                 <h4 className="font-bold text-[#8b4513] mb-2 tracking-widest text-xs uppercase">风格指纹鉴定</h4>
                 <p className="text-sm text-[#6b5847]">跨越数世纪的风格数据库，精准定位创作源泉。</p>
               </div>
               <div>
-                <div className="text-2xl mb-2">🖋️</div>
+                <div className="text-2xl mb-2 text-[#4a3728]">🖋️</div>
                 <h4 className="font-bold text-[#8b4513] mb-2 tracking-widest text-xs uppercase">艺术美学洞察</h4>
                 <p className="text-sm text-[#6b5847]">提供深度的专业乐评，升华您的聆听体验。</p>
               </div>

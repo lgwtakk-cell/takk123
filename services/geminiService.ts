@@ -3,8 +3,13 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { MusicAnalysis } from "../types";
 
 export const analyzeClassicalAudio = async (base64Audio: string, mimeType: string): Promise<MusicAnalysis> => {
-  // 按照规范，在发起请求前实例化，确保获取最新的 process.env.API_KEY
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  // Create a new GoogleGenAI instance right before making an API call to ensure it always uses the most up-to-date API key
+  const apiKey = process.env.API_KEY;
+  if (!apiKey) {
+    throw new Error("API key is missing. Please select a key via the authorize dialog.");
+  }
+
+  const ai = new GoogleGenAI({ apiKey });
   
   const prompt = `
     你是一位世界级的音乐学家和古典音乐评论家。
@@ -30,21 +35,20 @@ export const analyzeClassicalAudio = async (base64Audio: string, mimeType: strin
   `;
 
   try {
+    // Use gemini-3-pro-preview for complex reasoning tasks like musicological analysis
     const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
-      contents: [
-        {
-          parts: [
-            { text: prompt },
-            {
-              inlineData: {
-                mimeType: mimeType,
-                data: base64Audio
-              }
+      model: 'gemini-3-pro-preview',
+      contents: {
+        parts: [
+          { text: prompt },
+          {
+            inlineData: {
+              mimeType: mimeType,
+              data: base64Audio
             }
-          ]
-        }
-      ],
+          }
+        ]
+      },
       config: {
         responseMimeType: "application/json",
         responseSchema: {
@@ -70,9 +74,12 @@ export const analyzeClassicalAudio = async (base64Audio: string, mimeType: strin
     return JSON.parse(resultText) as MusicAnalysis;
   } catch (error: any) {
     console.error("Gemini Analysis Error:", error);
-    if (error.message?.includes("API key")) {
-      throw new Error("API 密钥配置错误，请检查环境变量设置。");
+    
+    // 如果是权限或 Key 错误，抛出特定的错误消息
+    if (error.message?.includes("API key") || error.message?.includes("entity was not found")) {
+      throw new Error("API key 验证失败或已过期，请重新进行授权。");
     }
+    
     throw new Error("分析过程中出现技术故障，请确保上传的是有效的音频文件。");
   }
 };
