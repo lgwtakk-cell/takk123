@@ -1,0 +1,5 @@
+{
+  "name": "Classical Connoisseur",
+  "description": "An elegant AI-powered classical music appreciation tool that analyzes uploaded audio to identify composer styles and provide deep musicological insights.",
+  "requestFramePermissions": []
+}
